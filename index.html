@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AR Furniture Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a real furniture shop product page, calm and confident, ready to ship.
+   IDEA: the showroom floor: the product stands on a lit plinth you can walk around, then step into your own room.
+   PICTURE: the live 3D model, large, with true dimensions marked on it and the "View in your room" button on it.
+   COLOUR and TYPE: white ground, peacock-blue ink #0f3d3e, marigold accent #f2a20c; Fraunces titles, Manrope text.
+   LAYOUT: header, then viewer (60%) beside buy box; stacks below 860px; how-it-works band; footer with credits. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0c1617);--ink:light-dark(#102526,#e8f1f0);--mute:light-dark(#5b6b6b,#9fb2b1);
+ --brand:light-dark(#0f3d3e,#7cc7c4);--acc:#f2a20c;--line:light-dark(#e3e9e8,#20302f);
+ --stage:light-dark(#f1f5f4,#132324);--card:light-dark(#ffffff,#112021)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.logo{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+/* header */
+header{border-bottom:1px solid var(--line);padding:14px max(5vw,16px)}
+header .wrap{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.logo{font-size:24px;color:var(--brand)}
+nav{display:flex;gap:18px;flex-wrap:wrap;font-weight:600;font-size:15px;color:var(--mute)}
+nav span[aria-current]{color:var(--ink);border-bottom:2px solid var(--acc)}
+.cart{margin-left:auto;display:flex;align-items:center;gap:8px;font-weight:600}
+.cart b{background:var(--brand);color:var(--bg);border-radius:99px;min-width:26px;height:26px;display:grid;place-items:center;font-size:13px}
+/* product */
+.prod{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+.stage{position:relative;background:radial-gradient(ellipse at 50% 85%,light-dark(#dfe8e6,#1c3233) 0,var(--stage) 60%);border-radius:20px;overflow:hidden}
+model-viewer{width:100%;height:clamp(380px,62vh,640px);--poster-color:transparent;--progress-bar-color:transparent}
+.bar{position:absolute;left:0;top:0;height:4px;background:var(--acc);width:0;transition:width .2s,opacity .4s}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-weight:600;pointer-events:none}
+.tools{position:absolute;left:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:9px 14px;font-size:14px;font-weight:600;min-height:40px}
+.chip[aria-pressed=true]{background:var(--brand);color:var(--bg);border-color:var(--brand)}
+.arbtn{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+ background:var(--acc);color:#1d1400;border:0;border-radius:99px;padding:14px 24px;font-weight:800;font-size:17px;
+ box-shadow:0 8px 24px rgba(0,0,0,.18);white-space:nowrap;min-height:52px}
+.arbtn svg{width:22px;height:22px}
+.hs{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:13px;font-weight:800;white-space:nowrap;
+ box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:none}
+.hs[data-visible]{opacity:1}model-viewer:not([data-dims]) .hs{display:none}
+.hint{position:absolute;right:14px;top:14px;font-size:13px;color:var(--mute);background:var(--card);border-radius:8px;padding:6px 10px}
+.msg{position:absolute;left:14px;right:14px;bottom:84px;background:#1d1400;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;display:none}
+.msg.on{display:block}
+.thumbs{display:flex;gap:10px;margin-top:14px;overflow-x:auto;scroll-snap-type:x mandatory}
+.thumb{flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:10px;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:10px 14px;min-height:56px;text-align:left}
+.thumb[aria-pressed=true]{border-color:var(--brand)}
+.thumb small{display:block;color:var(--mute);font-size:13px}
+.buy .cat{color:var(--mute);font-weight:600;font-size:14px}
+.buy h1{font-size:clamp(32px,3.6vw,46px);margin:6px 0 12px}
+.price{font-size:28px;font-weight:800;white-space:nowrap}.price s{font-size:16px;color:var(--mute);font-weight:400;margin-left:8px}
+.sample{font-size:13px;color:var(--mute);margin:4px 0 18px}
+.lbl{font-weight:800;font-size:14px;margin:20px 0 8px}.lbl span{font-weight:400;color:var(--mute)}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.sw button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);padding:3px;background:var(--card)}
+.sw button i{display:block;width:100%;height:100%;border-radius:50%;background:var(--c)}
+.sw button[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:9px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right;white-space:nowrap;font-weight:600}
+.row{display:flex;gap:10px;margin-top:22px}
+.qty{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.qty button{width:44px;border:0;background:none;font-size:20px}.qty output{width:36px;display:grid;place-items:center;font-weight:800}
+.add{flex:1;border:0;border-radius:12px;background:var(--brand);color:var(--bg);font-weight:800;font-size:16px;min-height:52px}
+.added{color:var(--brand);font-weight:600;font-size:14px;min-height:22px;margin-top:8px}
+.qr{display:none;gap:14px;align-items:center;margin-top:22px;border:1px dashed var(--line);border-radius:14px;padding:14px}
+.qr.on{display:flex}.qr #qrc{flex:none;background:#fff;padding:6px;border-radius:8px;width:112px;height:112px}
+.qr #qrc img,.qr #qrc canvas{width:100px!important;height:100px!important}
+.qr p{margin:0;font-size:14px}
+/* how it works */
+.how{background:var(--brand);color:var(--bg)}
+.how h2{font-size:clamp(28px,3vw,40px);margin-bottom:24px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;counter-reset:s}
+.steps div{border-top:2px solid var(--acc);padding-top:14px}
+.steps b{display:block;font-size:18px;margin-bottom:4px}
+.steps p{margin:0;opacity:.85;font-size:15px}
+.more{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+.more div{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--card)}
+.more b{display:block}.more small{color:var(--mute)}
+footer{border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+footer a{color:inherit}
+@media(max-width:860px){.prod{grid-template-columns:minmax(0,1fr)}.steps,.more{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.steps,.more{grid-template-columns:minmax(0,1fr)}nav{gap:12px;font-size:14px}.hint{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="logo">Aangan Living</div>
+  <nav aria-label="Categories"><span aria-current="page">Sofas</span><span>Chairs</span><span>Beds</span><span>Tables</span><span>Almirahs</span></nav>
+  <div class="cart" aria-live="polite">Cart <b id="cartN">0</b></div>
+</div></header>
+
+<main class="band"><div class="wrap prod">
+  <section aria-label="3D view">
+    <div class="stage">
+      <model-viewer id="mv" camera-controls touch-action="pan-y" shadow-intensity="1.1" shadow-softness=".8"
+        environment-image="neutral" exposure="1" interaction-prompt="auto"
+        ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" ar-placement="floor"
+        alt="3D model of the selected furniture">
+        <button slot="ar-button" class="arbtn" id="arBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9z"/><path d="M12 11l8-4.5M12 11v9M12 11L4 6.5"/></svg>
+          View in your room
+        </button>
+        <div class="hs" slot="hotspot-w" data-position="0m 0m 0m" data-normal="0m 0m 1m"></div>
+        <div class="hs" slot="hotspot-h" data-position="0m 0m 0m" data-normal="0m 0m 1m"></div>
+        <div class="bar" slot="progress-bar" id="bar"></div>
+      </model-viewer>
+      <div class="load" id="load">Loading 3D model…</div>
+      <div class="tools">
+        <button class="chip" id="dimBtn" aria-pressed="true">Show size</button>
+        <button class="chip" id="resetBtn">Reset view</button>
+      </div>
+      <div class="hint">Drag to turn · pinch to zoom</div>
+      <div class="msg" id="msg" role="status"></div>
+    </div>
+    <div class="thumbs" id="thumbs" role="group" aria-label="Choose a product"></div>
+  </section>
+
+  <section class="buy" aria-label="Product details">
+    <div class="cat" id="cat"></div>
+    <h1 id="name"></h1>
+    <div class="price" id="price"></div>
+    <div class="sample">Sample product and price for this demo.</div>
+    <div class="lbl">Colour: <span id="colName"></span></div>
+    <div class="sw" id="sw" role="group" aria-label="Colour"></div>
+    <div class="lbl">Size (measured from the 3D model)</div>
+    <table><tbody id="dims"><tr><td>Measuring…</td><td></td></tr></tbody></table>
+    <div class="row">
+      <div class="qty"><button id="minus" aria-label="Fewer">−</button><output id="q">1</output><button id="plus" aria-label="More">+</button></div>
+      <button class="add" id="add">Add to cart</button>
+    </div>
+    <div class="added" id="added" aria-live="polite"></div>
+    <div class="qr" id="qr"><div id="qrc"></div><p><b>On a laptop?</b> Scan this with your phone camera to open this page and place the product in your room.</p></div>
+  </section>
+</div></main>
+
+<section class="band how"><div class="wrap">
+  <h2>See it in your room before you buy</h2>
+  <div class="steps">
+    <div><b>Tap “View in your room”</b><p>Works in the phone browser. No app to install.</p></div>
+    <div><b>Point at the floor</b><p>Move the phone slowly for a second so it can find the floor.</p></div>
+    <div><b>Place it at real size</b><p>The product appears 1:1, so a 7 ft sofa looks like 7 ft.</p></div>
+    <div><b>Walk around it</b><p>Drag to move it, twist with two fingers to turn it.</p></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2 style="font-size:28px">The same button works for every product</h2>
+  <p style="color:var(--mute);max-width:66ch">Each product needs a .glb 3D model at real size. Once you have one, add it to the product and the AR button appears.</p>
+  <div class="more">
+    <div><b>Beds</b><small>Needs a 3D model</small></div>
+    <div><b>Dining tables</b><small>Needs a 3D model</small></div>
+    <div><b>Almirahs</b><small>Needs a 3D model</small></div>
+    <div><b>TV units</b><small>Needs a 3D model</small></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  Demo page. 3D models from the Khronos glTF Sample Assets:
+  “Glam Velvet Sofa” © 2021 Wayfair, LLC, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, by Eric Chadwick;
+  “Sheen Chair” © 2020 Wayfair, LLC, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.
+  Names and prices on this page are samples.
+</div></footer>
+
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const BASE='https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/';
+const PRODUCTS=[
+  {id:'sofa',cat:'Sofas › Sofa beds',name:'Velvet 3-seater sofa bed',price:38990,mrp:52990,
+   src:BASE+'GlamVelvetSofa/glTF-Binary/GlamVelvetSofa.glb',
+   colours:{'Champagne':'#d8c3a1','Navy':'#27324f','Gray':'#8d8f91','Black':'#2a2a2a','Pale Pink':'#e7b9b6'}},
+  {id:'chair',cat:'Chairs › Accent chairs',name:'Tufted velvet accent chair',price:14490,mrp:18990,
+   src:BASE+'SheenChair/glTF-Binary/SheenChair.glb',
+   colours:{'Mango Velvet':'#e0a13a','Peacock Velvet':'#1f6b6b'}}
+];
+const $=id=>document.getElementById(id);
+const mv=$('mv');
+const inr=n=>'₹'+n.toLocaleString('en-IN');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let cur=PRODUCTS[0],qty=1,cart=0;
+
+$('thumbs').innerHTML=PRODUCTS.map(p=>`<button class="thumb" data-id="${p.id}" aria-pressed="false">
+  <span><b>${esc(p.name)}</b><small>${inr(p.price)}</small></span></button>`).join('');
+
+function showProduct(p){
+  cur=p;
+  for(const b of document.querySelectorAll('.thumb'))b.setAttribute('aria-pressed',b.dataset.id===p.id);
+  $('cat').textContent=p.cat;$('name').textContent=p.name;
+  $('price').innerHTML=inr(p.price)+`<s>${inr(p.mrp)}</s>`;
+  $('dims').innerHTML='<tr><td>Measuring…</td><td></td></tr>';
+  $('sw').innerHTML='';$('colName').textContent='';
+  $('load').style.display='grid';$('load').textContent='Loading 3D model…';
+  mv.variantName=null;
+  mv.src=p.src;
+}
+
+function buildSwatches(){
+  const names=mv.availableVariants||[];
+  const pick=names.includes(mv.variantName)?mv.variantName:names[0];
+  $('sw').innerHTML=names.map(n=>`<button data-v="${esc(n)}" aria-label="${esc(n)}" title="${esc(n)}" aria-pressed="${n===pick}" style="--c:${cur.colours[n]||'#999'}"><i></i></button>`).join('');
+  if(pick&&mv.variantName!==pick)mv.variantName=pick;
+  $('colName').textContent=pick||'One colour';
+}
+
+function measure(){
+  const d=mv.getDimensions(),c=mv.getBoundingBoxCenter();
+  const cm=m=>Math.round(m*100),ft=m=>(m*3.28084).toFixed(1);
+  const rows=[['Width',d.x],['Depth',d.z],['Height',d.y]];
+  $('dims').innerHTML=rows.map(([k,v])=>`<tr><td>${k}</td><td>${cm(v)} cm · ${ft(v)} ft</td></tr>`).join('');
+  const x=d.x/2,y=d.y/2,z=d.z/2;
+  const put=(n,px,py,pz,t)=>{mv.updateHotspot({name:'hotspot-'+n,position:`${px}m ${py}m ${pz}m`});mv.querySelector(`[slot="hotspot-${n}"]`).textContent=t};
+  put('w',c.x,c.y-y,c.z+z,'W '+cm(d.x)+' cm');
+  put('h',c.x-x,c.y,c.z+z,'H '+cm(d.y)+' cm');
+}
+
+function say(t){const m=$('msg');m.textContent=t;m.classList.toggle('on',!!t);if(t)setTimeout(()=>m.classList.remove('on'),6000)}
+
+function showQR(){
+  const box=$('qr');
+  if(mv.canActivateAR){box.classList.remove('on');return}
+  box.classList.add('on');
+  const url=location.href.split('#')[0];
+  const p=box.querySelector('p');
+  if(/^(localhost|127\.|\[::1\])/.test(location.hostname)||location.protocol==='file:'){
+    $('qrc').style.display='none';
+    p.innerHTML='<b>On a laptop?</b> AR needs a phone. Put this page online (https) and a QR code will appear here to open it on your phone.';
+    return;
+  }
+  $('qrc').innerHTML='';
+  try{new QRCode($('qrc'),{text:url,width:100,height:100,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qrc').style.display='none'}
+}
+
+mv.addEventListener('progress',e=>{
+  const p=e.detail.totalProgress,b=$('bar');
+  b.style.width=(p*100)+'%';b.style.opacity=p>=1?0:1;
+  if(p<1)$('load').textContent='Loading 3D model… '+Math.round(p*100)+'%';
+});
+mv.addEventListener('load',()=>{$('load').style.display='none';buildSwatches();measure();showQR()});
+mv.addEventListener('error',()=>{$('load').textContent='Could not load the 3D model. Check your connection and reload.'});
+mv.addEventListener('ar-status',e=>{
+  if(e.detail.status==='failed')say('AR could not start on this phone. You can still turn the product in 3D.');
+});
+mv.addEventListener('ar-tracking',e=>{
+  if(e.detail.status==='not-tracking')say('Move your phone slowly and point it at the floor.');
+});
+
+$('thumbs').addEventListener('click',e=>{
+  const b=e.target.closest('.thumb');if(!b||b.dataset.id===cur.id)return;
+  showProduct(PRODUCTS.find(p=>p.id===b.dataset.id));
+});
+$('sw').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  mv.variantName=b.dataset.v;
+  for(const x of $('sw').children)x.setAttribute('aria-pressed',x===b);
+  $('colName').textContent=b.dataset.v;
+});
+$('dimBtn').addEventListener('click',e=>{
+  const on=!mv.hasAttribute('data-dims');
+  mv.toggleAttribute('data-dims',on);e.currentTarget.setAttribute('aria-pressed',on);
+});
+mv.setAttribute('data-dims','');
+$('resetBtn').addEventListener('click',()=>{mv.cameraOrbit='auto auto auto';mv.cameraTarget='auto auto auto';mv.fieldOfView='auto';mv.jumpCameraToGoal()});
+$('minus').addEventListener('click',()=>{qty=Math.max(1,qty-1);$('q').textContent=qty});
+$('plus').addEventListener('click',()=>{qty=Math.min(9,qty+1);$('q').textContent=qty});
+$('add').addEventListener('click',()=>{
+  cart+=qty;$('cartN').textContent=cart;
+  $('added').textContent=`Added ${qty} × ${cur.name} (${$('colName').textContent}) to cart.`;
+});
+
+showProduct(PRODUCTS[0]);
+}
+</script>
+</body>
+</html>

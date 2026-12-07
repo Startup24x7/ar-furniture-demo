@@ -105,7 +105,7 @@ footer a{color:inherit}
     <div class="stage">
       <model-viewer id="mv" camera-controls touch-action="pan-y" shadow-intensity="1.1" shadow-softness=".8"
         environment-image="neutral" exposure="1" interaction-prompt="auto"
-        ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" ar-placement="floor"
+        ar ar-modes="scene-viewer webxr quick-look" ar-scale="auto" ar-placement="floor"
         alt="3D model of the selected furniture">
         <button slot="ar-button" class="arbtn" id="arBtn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9z"/><path d="M12 11l8-4.5M12 11v9M12 11L4 6.5"/></svg>
@@ -148,9 +148,9 @@ footer a{color:inherit}
   <h2>See it in your room before you buy</h2>
   <div class="steps">
     <div><b>Tap “View in your room”</b><p>Works in the phone browser. No app to install.</p></div>
-    <div><b>Point at the floor</b><p>Move the phone slowly for a second so it can find the floor.</p></div>
-    <div><b>Place it at real size</b><p>The product appears 1:1, so a 7 ft sofa looks like 7 ft.</p></div>
-    <div><b>Walk around it</b><p>Drag to move it, twist with two fingers to turn it.</p></div>
+    <div><b>Let it find the floor</b><p>Stand 2 m back, point at the floor in good light and move the phone slowly side to side until the product lands on it. A rug or patterned floor helps; plain shiny tiles are harder.</p></div>
+    <div><b>It starts at real size</b><p>100% on screen means real size, so a 7 ft sofa looks like 7 ft. Pinch with two fingers to make it bigger or smaller; it clicks back at 100%.</p></div>
+    <div><b>Move and turn it</b><p>Drag with one finger to move it, twist with two fingers to turn it, then walk around it.</p></div>
   </div>
 </div></section>
 
@@ -169,27 +169,31 @@ footer a{color:inherit}
   Demo page. 3D models from the Khronos glTF Sample Assets:
   “Glam Velvet Sofa” © 2021 Wayfair, LLC, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, by Eric Chadwick;
   “Sheen Chair” © 2020 Wayfair, LLC, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.
-  Names and prices on this page are samples.
+  Colours are baked into one AR-ready model per colour so phones show the colour you pick. Names and prices on this page are samples.
 </div></footer>
 
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 {
-const BASE='https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/';
+// One AR-ready model per colour, so every AR viewer (Android, iPhone) shows the colour that was picked.
+// Swatch colours are measured from the rendered fabric.
 const PRODUCTS=[
-  {id:'sofa',cat:'Sofas › Sofa beds',name:'Velvet 3-seater sofa bed',price:38990,mrp:52990,
-   src:BASE+'GlamVelvetSofa/glTF-Binary/GlamVelvetSofa.glb',
-   colours:{'Champagne':'#d8c3a1','Navy':'#27324f','Gray':'#8d8f91','Black':'#2a2a2a','Pale Pink':'#e7b9b6'}},
-  {id:'chair',cat:'Chairs › Accent chairs',name:'Tufted velvet accent chair',price:14490,mrp:18990,
-   src:BASE+'SheenChair/glTF-Binary/SheenChair.glb',
-   colours:{'Mango Velvet':'#e0a13a','Peacock Velvet':'#1f6b6b'}}
+  {id:'sofa',cat:'Sofas › Sofa beds',name:'Velvet 3-seater sofa bed',price:38990,mrp:52990,colours:[
+    {name:'Champagne',hex:'#988677',src:'models/sofa-champagne.glb'},
+    {name:'Navy',hex:'#254676',src:'models/sofa-navy.glb'},
+    {name:'Gray',hex:'#cbcecf',src:'models/sofa-gray.glb'},
+    {name:'Black',hex:'#373739',src:'models/sofa-black.glb'},
+    {name:'Pale Pink',hex:'#f2d7d8',src:'models/sofa-pale-pink.glb'}]},
+  {id:'chair',cat:'Chairs › Accent chairs',name:'Tufted velvet accent chair',price:14490,mrp:18990,colours:[
+    {name:'Mango',hex:'#ef5d39',src:'models/chair-mango-velvet.glb'},
+    {name:'Peacock',hex:'#056567',src:'models/chair-peacock-velvet.glb'}]}
 ];
 const $=id=>document.getElementById(id);
 const mv=$('mv');
 const inr=n=>'₹'+n.toLocaleString('en-IN');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let cur=PRODUCTS[0],qty=1,cart=0;
+let cur=PRODUCTS[0],col=cur.colours[0],qty=1,cart=0,keepOrbit=null;
 
 $('thumbs').innerHTML=PRODUCTS.map(p=>`<button class="thumb" data-id="${p.id}" aria-pressed="false">
   <span><b>${esc(p.name)}</b><small>${inr(p.price)}</small></span></button>`).join('');
@@ -200,19 +204,19 @@ function showProduct(p){
   $('cat').textContent=p.cat;$('name').textContent=p.name;
   $('price').innerHTML=inr(p.price)+`<s>${inr(p.mrp)}</s>`;
   $('dims').innerHTML='<tr><td>Measuring…</td><td></td></tr>';
-  $('sw').innerHTML='';$('colName').textContent='';
-  $('load').style.display='grid';$('load').textContent='Loading 3D model…';
-  mv.variantName=null;
-  mv.src=p.src;
+  $('sw').innerHTML=p.colours.map((c,i)=>`<button data-i="${i}" aria-label="${esc(c.name)}" title="${esc(c.name)}" aria-pressed="false" style="--c:${c.hex}"><i></i></button>`).join('');
+  keepOrbit=null;
+  showColour(p.colours[0]);
 }
 
-function buildSwatches(){
-  const names=mv.availableVariants||[];
-  const pick=names.includes(mv.variantName)?mv.variantName:names[0];
-  $('sw').innerHTML=names.map(n=>`<button data-v="${esc(n)}" aria-label="${esc(n)}" title="${esc(n)}" aria-pressed="${n===pick}" style="--c:${cur.colours[n]||'#999'}"><i></i></button>`).join('');
-  if(pick&&mv.variantName!==pick)mv.variantName=pick;
-  $('colName').textContent=pick||'One colour';
+function showColour(c){
+  col=c;
+  for(const b of $('sw').children)b.setAttribute('aria-pressed',cur.colours[b.dataset.i]===c);
+  $('colName').textContent=c.name;
+  $('load').style.display='grid';$('load').textContent='Loading 3D model…';
+  mv.src=c.src;
 }
+
 
 function measure(){
   const d=mv.getDimensions(),c=mv.getBoundingBoxCenter();
@@ -247,7 +251,11 @@ mv.addEventListener('progress',e=>{
   b.style.width=(p*100)+'%';b.style.opacity=p>=1?0:1;
   if(p<1)$('load').textContent='Loading 3D model… '+Math.round(p*100)+'%';
 });
-mv.addEventListener('load',()=>{$('load').style.display='none';buildSwatches();measure();showQR()});
+mv.addEventListener('load',()=>{
+  $('load').style.display='none';
+  if(keepOrbit){mv.cameraOrbit=keepOrbit;mv.jumpCameraToGoal()}
+  measure();showQR();
+});
 mv.addEventListener('error',()=>{$('load').textContent='Could not load the 3D model. Check your connection and reload.'});
 mv.addEventListener('ar-status',e=>{
   if(e.detail.status==='failed')say('AR could not start on this phone. You can still turn the product in 3D.');
@@ -262,9 +270,9 @@ $('thumbs').addEventListener('click',e=>{
 });
 $('sw').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  mv.variantName=b.dataset.v;
-  for(const x of $('sw').children)x.setAttribute('aria-pressed',x===b);
-  $('colName').textContent=b.dataset.v;
+  const c=cur.colours[b.dataset.i];if(!c||c===col)return;
+  keepOrbit=mv.getCameraOrbit().toString();
+  showColour(c);
 });
 $('dimBtn').addEventListener('click',e=>{
   const on=!mv.hasAttribute('data-dims');
